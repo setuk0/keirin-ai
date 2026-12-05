@@ -35,7 +35,12 @@ function parseToday(html) {
   const year = match[1], month = Number(match[2]), day = Number(match[3]);
   const start = plain.indexOf(match[0]) + match[0].length;
   const rest = plain.slice(start);
-  const tomorrowIndex = rest.indexOf('明日');
+  const firstVenuePosition = Math.min(...VENUES.map(([name]) => {
+    const position = rest.indexOf(name);
+    return position < 0 ? Number.POSITIVE_INFINITY : position;
+  }));
+  if (!Number.isFinite(firstVenuePosition)) throw new Error('no venues parsed from today section');
+  const tomorrowIndex = rest.indexOf('明日の開催', firstVenuePosition + 1);
   const section = (tomorrowIndex >= 0 ? rest.slice(0, tomorrowIndex) : rest).slice(0, 12000);
 
   const venues = VENUES
