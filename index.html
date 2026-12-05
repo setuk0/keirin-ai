@@ -65,9 +65,9 @@ main{min-width:0}.pagehead{display:flex;justify-content:space-between;align-item
 </section>
 <section class="panel manual-entry">
 <div class="panelhead"><h3>手動データで今すぐ分析</h3><span class="sub">MANUAL ANALYSIS</span></div>
-<p class="notice">利用許諾のあるデータ、またはご自身で入力した出走表をJSONで貼り付けてください。分析結果はその場で表示し、事前予想として保存・的中率集計には加えません。</p>
-<textarea id="manualJson" spellcheck="false" placeholder='{"entries":[{"number":1,"name":"選手名","stats":{"racePoints":95.2,"winRate":25,"top2Rate":45,"top3Rate":60,"recentFinishes":[1,2,3,1,4],"style":"逃"},"lineId":"A","linePosition":1},{"number":2,"name":"選手名","stats":{"racePoints":91.5,"winRate":18,"top2Rate":38,"top3Rate":55,"recentFinishes":[2,1,5,3,2],"style":"追"},"lineId":"A","linePosition":2},{"number":3,"name":"選手名","stats":{"racePoints":88.1,"winRate":14,"top2Rate":30,"top3Rate":44,"recentFinishes":[3,4,2,6,1],"style":"捲"},"lineId":"B","linePosition":1}],"odds":[{"combination":"1-2-3","odds":18.5}]}'></textarea>
-<div class="manual-actions"><button class="action" id="manualAnalyzeBtn" style="margin:0">入力データを分析する</button><button class="secondary" id="manualClearBtn">クリア</button></div>
+<p class="notice">利用許諾のあるデータ、またはご自身で入力した出走表をCSV・JSONで貼り付けてください。ExcelからコピーしたCSVにも対応します。手動分析は事前予想の保存・的中率集計には加えません。</p>
+<div class="notice" style="margin-bottom:7px"><b>CSV列順：</b>車番,選手名,級班,脚質,競走得点,勝率(%),2連対率(%),3連対率(%),直近5走(例:1-2-3-4-5),ラインID,ライン位置,欠場(true/false)<br>※1行目は見出しでも構いません。オッズはJSON形式で追加できます。</div><textarea id="manualJson" spellcheck="false" placeholder='{"entries":[{"number":1,"name":"選手名","stats":{"racePoints":95.2,"winRate":25,"top2Rate":45,"top3Rate":60,"recentFinishes":[1,2,3,1,4],"style":"逃"},"lineId":"A","linePosition":1},{"number":2,"name":"選手名","stats":{"racePoints":91.5,"winRate":18,"top2Rate":38,"top3Rate":55,"recentFinishes":[2,1,5,3,2],"style":"追"},"lineId":"A","linePosition":2},{"number":3,"name":"選手名","stats":{"racePoints":88.1,"winRate":14,"top2Rate":30,"top3Rate":44,"recentFinishes":[3,4,2,6,1],"style":"捲"},"lineId":"B","linePosition":1}],"odds":[{"combination":"1-2-3","odds":18.5}]}'></textarea>
+<div class="manual-actions"><button class="action" id="manualAnalyzeBtn" style="margin:0">入力データを分析する</button><button class="secondary" id="manualTemplateBtn">CSV見本をコピー</button><button class="secondary" id="manualClearBtn">クリア</button></div>
 <div id="manualStatus" class="notice" style="margin-top:9px">最低3名、各選手の競走得点が必要です。勝率・連対率・直近成績・脚質・ライン・3連単オッズを加えると分析材料が増えます。</div>
 <div id="manualResult" class="manual-result"></div>
 </section>
@@ -125,10 +125,46 @@ function clearRace(){$('riderTitle').textContent=(state.venue?.name||'')+' '+sta
 async function loadSchedule(){ $('scheduleState').textContent='CONNECTING';$('scheduleMessage').textContent='開催スケジュールを取得しています。';$('systemLabel').textContent='SYNC IN PROGRESS';try{const r=await fetch('/api/today',{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();if(!Array.isArray(d.venues))throw new Error(d.error||'開催情報の形式が不正です');state.venues=d.venues;state.lastUpdated=new Date();$('scheduleDate').textContent=d.date||jstDate();$('scheduleState').textContent='SCHEDULE ONLINE';$('scheduleMessage').textContent='開催スケジュールを取得しました。';$('systemLabel').textContent='SCHEDULE ONLINE';$('kpiUpdated').textContent=state.lastUpdated.toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});$('systemRows').innerHTML='<div class="analysis-row"><span>開催スケジュール</span><strong style="color:var(--mint)">取得成功</strong></div><div class="analysis-row"><span>出走表・選手成績</span><strong>未接続</strong></div><div class="analysis-row"><span>オッズ・払戻</span><strong>未接続</strong></div><div class="analysis-row"><span>独立データベース</span><strong>準備中</strong></div><div class="analysis-row"><span>機械学習モデル</span><strong>準備中</strong></div><div class="analysis-row"><span>自動予想・結果照合</span><strong>準備中</strong></div>';if(!state.venue&&state.venues.length)state.venue=state.venues[0];renderVenues();renderRaces();$('selectedVenue').textContent=(state.venue?.name||'開催場')+'｜レース番号';await loadRace();}catch(e){$('scheduleState').textContent='SCHEDULE OFFLINE';$('scheduleMessage').textContent='開催情報を取得できません：'+e.message;$('systemLabel').textContent='DATA SOURCE OFFLINE';$('venueChips').innerHTML='<div class="empty"><strong>開催情報を取得できません</strong>時間をおいて再読み込みしてください。</div>';}}
 async function loadRace(){if(!state.venue)return;clearRace();try{const url='/api/race?venue='+encodeURIComponent(state.venue.slug)+'&race='+state.race;const r=await fetch(url,{cache:'no-store'});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||'出走表データは現在利用できません');state.raceData=d.data;renderRaceData(d.data);}catch(e){$('riderContent').innerHTML='<strong>出走表データは未取得です</strong>'+escapeHtml(e.message)+'。データ未確認のため買い目は表示しません。';$('riderSource').textContent='SOURCE: UNAVAILABLE';$('lineContent').innerHTML='<strong>ライン・展開分析は保留中</strong>出走表とライン情報の接続後に表示します。';$('ticketContent').innerHTML='<strong>予想を保留しています</strong>根拠となる実データが確認できていません。';}}
 function renderRaceData(d){const ps=d.players||[];$('riderSource').textContent='SOURCE: '+escapeHtml(d.source||'CONNECTED');$('riderContent').className='tablewrap';$('riderContent').innerHTML=ps.length?'<table><thead><tr><th>車番</th><th>選手</th><th>級班</th><th>脚質</th><th>競走得点</th></tr></thead><tbody>'+ps.map(p=>'<tr><td><span class="car car'+Number(p.number)+'">'+escapeHtml(p.number)+'</span></td><td>'+escapeHtml(p.name)+'</td><td>'+escapeHtml(p.grade||'—')+'</td><td>'+escapeHtml(p.style||'—')+'</td><td>'+escapeHtml(p.stats?.racePoints??'—')+'</td></tr>').join('')+'</tbody></table>':'<div class="empty">選手データがありません。</div>';$('lineContent').className='linecards';$('lineContent').innerHTML='<div class="linecard"><b>LINE / SOURCE DATA</b><span>'+escapeHtml(d.lineText||'ライン情報なし')+'</span></div>';$('predictBtn').disabled=true;$('predictBtn').textContent=d.prediction?'事前予想保存済み':'事前予想の自動保存待ち';if(d.prediction&&Array.isArray(d.prediction.tickets)&&d.prediction.tickets.length){$('ticketContent').className='ticketlist';$('ticketContent').innerHTML='<div class="notice">モデル '+escapeHtml(d.prediction.modelVersion)+' ／ 信頼度 '+(Number(d.prediction.confidence||0)*100).toFixed(1)+'% ／ 発走前保存</div>'+d.prediction.tickets.sort((a,b)=>a.rank-b.rank).map(t=>'<div class="ticket"><div><strong>'+escapeHtml(t.combination)+'</strong><small>的中確率 '+(Number(t.probability||0)*100).toFixed(2)+'%</small></div><em>'+(t.odds?'オッズ '+Number(t.odds).toFixed(1)+'倍':'オッズ未取得')+(t.expected_return?' / 期待値 '+Number(t.expected_return).toFixed(3):'')+'</em></div>').join('');}else{$('ticketContent').className='empty';$('ticketContent').innerHTML='<strong>事前予想はまだ保存されていません</strong>出走前のデータとモデルがそろった時点で自動保存します。';}}
+
+function parseManualCsv(source){
+  const rows=[];let row=[],field='',quoted=false;
+  for(let i=0;i<source.length;i++){
+    const c=source[i];
+    if(quoted){if(c==='"'&&source[i+1]==='"'){field+='"';i++;}else if(c==='"')quoted=false;else field+=c;}
+    else if(c==='"')quoted=true;
+    else if(c===','){row.push(field.trim());field='';}
+    else if(c==='\\n'||c==='\\r'){if(c==='\\r'&&source[i+1]==='\\n')i++;row.push(field.trim());if(row.some(v=>v!==''))rows.push(row);row=[];field='';}
+    else field+=c;
+  }
+  row.push(field.trim());if(row.some(v=>v!==''))rows.push(row);
+  if(quoted)throw new Error('CSVの引用符が閉じられていません。');
+  if(!rows.length)throw new Error('CSVデータが空です。');
+  const first=rows[0].join(',').toLowerCase();
+  if(/車番|number|選手名|name|競走得点/.test(first))rows.shift();
+  const entries=rows.map((r,i)=>{
+    if(r.length<5)throw new Error((i+1)+'行目：最低でも車番・選手名・競走得点が必要です。');
+    const recent=String(r[8]||'').split(/[-;、| ]+/).filter(Boolean).map(Number).filter(n=>Number.isFinite(n));
+    const lineId=String(r[9]||'').trim()||null;
+    return {number:Number(r[0]),name:r[1],grade:r[2],style:r[3],stats:{racePoints:Number(r[4]),winRate:r[5]||0,top2Rate:r[6]||0,top3Rate:r[7]||0,recentFinishes:recent,style:r[3]},lineId,linePosition:Number(r[10]||1),withdrawn:/^(true|1|欠場|yes)$/i.test(String(r[11]||''))};
+  });
+  if(entries.length<3)throw new Error('CSVには3名以上の選手データが必要です。');
+  return entries;
+}
+$('manualTemplateBtn').addEventListener('click',()=>{
+  const csv='車番,選手名,級班,脚質,競走得点,勝率(%),2連対率(%),3連対率(%),直近5走,ラインID,ライン位置,欠場(true/false)\\n1,選手A,S1,逃,100.00,30,55,70,1-2-3-1-4,A,1,false\\n2,選手B,S1,追,95.00,20,45,60,2-1-5-3-2,A,2,false\\n3,選手C,S2,捲,90.00,15,35,50,3-4-2-6-1,B,1,false';
+  const area=document.createElement('textarea');area.value=csv;document.body.appendChild(area);area.select();document.execCommand('copy');area.remove();$('manualStatus').textContent='CSV見本をコピーしました。選手名・成績・ラインを実データに置き換えてください。';
+});
 async function runManualAnalysis(){
   const button=$('manualAnalyzeBtn');const status=$('manualStatus');const result=$('manualResult');
   let payload;
-  try{payload=JSON.parse($('manualJson').value);}catch(e){status.textContent='JSONの形式を確認してください。';result.innerHTML='';return;}
+  const raw=$('manualJson').value.trim();
+  try{payload=JSON.parse(raw);}catch(e){
+    try{
+      const rows=parseManualCsv(raw);
+      payload={entries:rows};
+    }catch(csvError){status.textContent=csvError.message;result.innerHTML='';return;}
+  }
+  if(Array.isArray(payload))payload={entries:payload};
   button.disabled=true;button.textContent='分析中…';status.textContent='入力データを検証して分析しています。';result.innerHTML='';
   try{
     const response=await fetch('/api/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
