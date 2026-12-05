@@ -35,15 +35,11 @@ module.exports = async function handler(req, res) {
       "&race_number=eq." + race +
       "&limit=1";
     const races = await dbGet("keirin_races?" + filter);
-    if (!races.length) {
-      return res.status(404).json({ok: false, error: "本日のレースデータはまだ登録されていません。"});
-    }
+    if (!races.length) return res.status(404).json({ok: false, error: "本日のレースデータはまだ登録されていません。"});
     const row = races[0];
     const entries = (row.keirin_entries || []).filter((entry) => !entry.is_withdrawn);
     const lineCounts = {};
-    for (const entry of entries) {
-      if (entry.line_id) lineCounts[entry.line_id] = (lineCounts[entry.line_id] || 0) + 1;
-    }
+    for (const entry of entries) if (entry.line_id) lineCounts[entry.line_id] = (lineCounts[entry.line_id] || 0) + 1;
     const players = entries.map((entry) => ({
       number: entry.car_number,
       name: entry.keirin_riders?.name || "選手名未登録",
@@ -52,11 +48,11 @@ module.exports = async function handler(req, res) {
       aiScore: null,
       stats: {
         racePoints: entry.race_points,
-        winRate: Number(entry.season_stats?.winRate ?? entry.season_stats?.win_rate ?? 0),
-        top2Rate: Number(entry.season_stats?.top2Rate ?? entry.season_stats?.top2_rate ?? 0),
-        top3Rate: Number(entry.season_stats?.top3Rate ?? entry.season_stats?.top3_rate ?? 0),
+        winRate: entry.season_stats?.winRate ?? entry.season_stats?.win_rate ?? 0,
+        top2Rate: entry.season_stats?.top2Rate ?? entry.season_stats?.top2_rate ?? 0,
+        top3Rate: entry.season_stats?.top3Rate ?? entry.season_stats?.top3_rate ?? 0,
         recentFinishes: (Array.isArray(entry.recent_form) ? entry.recent_form : [])
-          .map((item) => typeof item === "number" ? item : Number(item.finish ?? item.rank))
+          .map((item) => typeof item === "number" ? item : item ? Number(item.finish ?? item.rank) : NaN)
           .filter(Number.isFinite),
         style: entry.keirin_riders?.style || ""
       },
@@ -70,21 +66,25 @@ module.exports = async function handler(req, res) {
       (lineGroups[key] ||= []).push(player.number);
     }
     const lineText = Object.values(lineGroups).map((group) => group.join("-")).join(" / ");
+    const predictionRows = await dbGet(
+      "keirin_predictions?select=id,model_version,generated_at,confidence,explanation,keirin_prediction_tickets(combination,probability,odds,expected_return,rank)" +
+      "&race_id=eq." + row.id +
+      "&status=in.(published,locked,evaluated)&is_pre_race=eq.true&order=generated_at.desc&limit=1"
+    );
+    const prediction = predictionRows[0] || null;
     return res.status(200).json({
       ok: true,
       data: {
-        raceId: row.id,
-        raceKey: row.race_key,
-        date: row.race_date,
-        venue: row.venue_id,
-        raceNumber: row.race_number,
-        grade: row.grade,
-        title: row.title,
-        startAt: row.start_at,
-        source: "KEIRIN ORACLE database",
-        sourceUrl: row.source_url,
-        players,
-        lineText
+        raceId: row.id, raceKey: row.race_key, date: row.race_date, venue: row.venue_id,
+        raceNumber: row.race_number, grade: row.grade, title: row.title, startAt: row.start_at,
+        source: "KEIRIN ORACLE database", sourceUrl: row.source_url, players, lineText,
+        prediction: prediction ? {
+          modelVersion: prediction.model_version,
+          generatedAt: prediction.generated_at,
+          confidence: prediction.confidence,
+          explanation: prediction.explanation,
+          tickets: prediction.keirin_prediction_tickets || []
+        } : null
       }
     });
   } catch (error) {
@@ -92,9 +92,7 @@ module.exports = async function handler(req, res) {
     console.error("KEIRIN ORACLE race API:", error.message);
     return res.status(missing ? 503 : 502).json({
       ok: false,
-      error: missing
-        ? "競輪専用データベースの接続設定が完了していません。"
-        : "出走表データの取得に失敗しました。"
+      error: missing ? "競輪専用データベースの接続設定が完了していません。" : "出走表データの取得に失敗しました。"
     });
   }
 };
