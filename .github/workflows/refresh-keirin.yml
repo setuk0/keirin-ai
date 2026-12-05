@@ -1,19 +1,21 @@
-name: Refresh Keirin data
+name: Verify Keirin schedule endpoint
 
 on:
   schedule:
     - cron: "*/5 * * * *"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  refresh:
+  verify:
     runs-on: ubuntu-latest
     steps:
-      - name: Refresh Vercel API cache
+      - name: Check the current production schedule API
         run: |
-          set -e
-          URL="https://keirin-ai-mobile-ready-1.vercel.app/api/today"
-          echo "Refreshing: $URL"
-          curl --fail --silent --show-error --retry 3 --max-time 30 "$URL"
-          echo
-          echo "Refresh complete: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          set -euo pipefail
+          URL="https://keirin-oracle-git-main-x23u030-8857.vercel.app/api/today"
+          echo "Checking: $URL"
+          curl --fail --silent --show-error --retry 2 --max-time 30 "$URL" | tee response.json
+          node -e "const d=require('./response.json'); if(!Array.isArray(d.venues) || !d.date) process.exit(1); console.log('Verified schedule date:', d.date, 'venues:', d.venues.length)"
