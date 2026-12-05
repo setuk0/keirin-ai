@@ -95,7 +95,8 @@ module.exports = async function handler(req, res) {
         probability: ticket.probability,
         odds: ticket.odds,
         expected_return: ticket.expectedReturn,
-        rank: ticket.rank
+        rank: ticket.rank,
+        stake_yen: 100
       })))
     });
     return res.status(201).json({ok: true, predictionId, modelVersion: result.modelVersion, confidence: result.confidence, tickets: result.tickets, warnings: result.warnings});
