@@ -1,1 +1,12 @@
-{"name":"keirin-ai-free5","private":true,"version":"1.0.0"}
+{
+  "name": "keirin-oracle",
+  "private": true,
+  "version": "0.2.0",
+  "scripts": {
+    "test": "node --test",
+    "test:engine": "node --test test/engine.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
