@@ -8,7 +8,7 @@
 - API: Vercel Node.js functions in `api/`
 - Database: dedicated Supabase project (separate from the boat-race project)
 - Prediction: transparent baseline model in `lib/engine.js`; trained models are not marked active until time-split validation succeeds
-- Scheduled jobs: GitHub Actions; ingestion is enabled only after source access and database credentials are configured
+- Scheduled jobs: Supabase Cron can invoke protected Edge Functions; automated ingestion must use a source with explicit reuse permission
 
 ## Database setup
 
@@ -27,10 +27,12 @@ After setting the variables, redeploy and verify `/api/health`.
 
 ## API status
 
-- `GET /api/today`: attempts to retrieve today's public schedule; reports an upstream error instead of fabricating a schedule.
-- `GET /api/race?venue=<slug>&race=<1-12>`: returns 503 until verified entry data is connected.
+- `GET /api/today`: retrieves the public schedule page; this does not ingest race-card data.
+- `GET /api/race?venue=<slug>&race=<1-12>`: reads verified entries and a saved pre-race prediction.
 - `GET /api/health`: checks the dedicated database connection without exposing credentials.
-- `GET /api/sync`: current placeholder only; automated ingestion is not yet active.
+- `POST /api/sync`: protected import endpoint for a licensed/authorized data provider. Requires `Authorization: Bearer <ORACLE_CRON_SECRET>` and a JSON body with `source` and `races`.
+- `oracle-import`: validates and upserts authorized race cards, riders, odds, results and payouts; it then triggers pre-race predictions and result evaluation.
+- `oracle-ingest`: intentionally disabled. KDreams' site policy states that site content is copyrighted and unauthorized copying/reproduction is prohibited. Do not enable bulk collection or republishing without permission or a data license.
 
 ## Data quality rules
 
@@ -47,3 +49,8 @@ After setting the variables, redeploy and verify `/api/health`.
 ```sh
 node --test
 ```
+
+
+## Authorized import payload
+
+The protected `POST /api/sync` endpoint accepts normalized JSON from a source whose terms permit this use. Each race contains `race_key`, `race_date` (YYYY-MM-DD), `venue_id`, `race_number`, optional `start_at`, and an `entries` array. Each entry contains a `rider` object (stable `id` and `name`) and an `entry` object (`car_number`, `race_points`, `season_stats`, `line_id`, `line_position`, etc.). Optional `odds`, `result`, and `payouts` are accepted. The importer never creates a pre-race prediction for a race whose start time has passed.
