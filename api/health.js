@@ -3,14 +3,14 @@ module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
 
   const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key) {
     return res.status(503).json({
       ok: false,
       database: "not_configured",
       missingEnvironment: [
         ...(!url ? ["SUPABASE_URL"] : []),
-        ...(!key ? ["SUPABASE_SERVICE_ROLE_KEY"] : [])
+        ...(!key ? ["SUPABASE_SERVICE_ROLE_KEY or SUPABASE_PUBLISHABLE_KEY"] : [])
       ],
       message: "競輪専用データベースの接続設定が完了していません。"
     });
