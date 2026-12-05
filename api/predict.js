@@ -40,7 +40,7 @@ module.exports = async function handler(req, res) {
       return res.status(409).json({ok: false, error: "発走時刻が未登録または発走後のため、事前予想を保存できません。"});
     }
     const prior = await dbRequest("keirin_predictions?select=id&race_id=eq." + raceId +
-      "&model_version=eq.oracle-baseline-0.1.0&is_pre_race=eq.true&limit=1");
+      "&model_version=eq.oracle-baseline-0.1.1&is_pre_race=eq.true&limit=1");
     if (prior.length) return res.status(409).json({ok: false, error: "このモデルの事前予想はすでに保存されています。", predictionId: prior[0].id});
     const entries = await dbRequest("keirin_entries?select=car_number,race_points,recent_form,season_stats,line_id,line_position,is_withdrawn,keirin_riders(name,grade,style)&race_id=eq." + raceId);
     const active = entries.filter((entry) => !entry.is_withdrawn);
