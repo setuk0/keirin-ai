@@ -7,7 +7,7 @@ function jstDate() {
 }
 function dbConfig() {
   const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key) throw new Error("DATABASE_NOT_CONFIGURED");
   return {url: url.replace(/\/$/, ""), key};
 }
