@@ -7,11 +7,11 @@ module.exports = async function handler(req, res) {
   const key = process.env.SUPABASE_PUBLISHABLE_KEY;
   if (!secret || !url || !key) return res.status(503).json({ok:false,error:"取込APIの接続設定が未完了です。"});
   if (req.headers.authorization !== "Bearer " + secret) return res.status(401).json({ok:false,error:"Unauthorized"});
-  const payload = typeof req.body === "string" ? JSON.parse(req.body) : req.body;
-  if (!payload || typeof payload !== "object" || !Array.isArray(payload.races)) {
-    return res.status(400).json({ok:false,error:"source と races 配列を含むJSONが必要です。"});
-  }
   try {
+    const payload = typeof req.body === "string" ? JSON.parse(req.body) : req.body;
+    if (!payload || typeof payload !== "object" || !Array.isArray(payload.races)) {
+      return res.status(400).json({ok:false,error:"source と races 配列を含むJSONが必要です。"});
+    }
     const response = await fetch(url.replace(/\/$/,"") + "/functions/v1/oracle-import", {
       method:"POST",
       headers:{apikey:key,Authorization:"Bearer "+secret,"Content-Type":"application/json"},
