@@ -1,0 +1,1 @@
+Deno.serve(async()=>new Response(JSON.stringify({ok:false,enabled:false,error:"自動スクレイピングはデータ利用許諾を確認するまで無効です。許諾済みデータの取込APIを利用してください。"}),{status:403,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"}}));
