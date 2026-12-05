@@ -43,8 +43,9 @@ module.exports = async function handler(req, res) {
       const stake = tickets.reduce((sum, ticket) => sum + Number(ticket.stake_yen ?? 100), 0);
       const payouts = hitTicket ? await db("keirin_payouts?select=payout_yen&race_id=eq." + raceId +
         "&bet_type=eq.trifecta&combination=eq." + encodeURIComponent(winning) + "&limit=1") : [];
+      if (hitTicket && !payouts.length) continue;
       const payout = payouts.length ? Number(payouts[0].payout_yen) : 0;
-      const hit = Boolean(hitTicket && payouts.length);
+      const hit = Boolean(hitTicket);
       await db("keirin_evaluations", {
         method: "POST",
         headers: {"Prefer": "return=minimal"},
