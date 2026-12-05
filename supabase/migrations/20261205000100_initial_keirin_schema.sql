@@ -113,7 +113,7 @@ create table if not exists public.keirin_results (
   confirmed_at timestamptz not null,
   first_place smallint,
   second_place smallint,
-  third_place smallint,
+  third_place smallint check (third_place between 1 and 9),
   status text not null default 'confirmed'
     check (status in ('confirmed','provisional','cancelled')),
   source_url text,
@@ -176,6 +176,10 @@ create table if not exists public.keirin_ingestion_runs (
   metadata jsonb not null default '{}'::jsonb
 );
 
+create unique index if not exists keirin_one_prerace_prediction_per_model_idx
+  on public.keirin_predictions(race_id, model_version)
+  where is_pre_race = true;
+
 create index if not exists keirin_races_date_venue_idx on public.keirin_races(race_date, venue_id);
 create index if not exists keirin_entries_race_idx on public.keirin_entries(race_id);
 create index if not exists keirin_odds_race_captured_idx on public.keirin_odds_snapshots(race_id, captured_at desc);
@@ -230,3 +234,18 @@ create policy "Public can read evaluations" on public.keirin_evaluations for sel
 
 -- Ingestion runs are intentionally private to server-side service_role.
 revoke all on public.keirin_ingestion_runs from anon, authenticated;
+
+-- Server-side ingestion and prediction workers use the service role only.
+grant all privileges on all tables in schema public to service_role;
+grant all privileges on all sequences in schema public to service_role;
+
+-- The initial model is explicitly labeled as a transparent heuristic baseline,
+-- not as a trained or validated machine-learning model.
+insert into public.keirin_model_versions (
+  version, model_type, parameters, is_active
+) values (
+  'oracle-baseline-0.1.1',
+  'weighted_rider_score_plackett_luce',
+  '{"description":"Transparent baseline; not a trained ML model","unitStakeYen":100,"ticketType":"trifecta"}'::jsonb,
+  true
+) on conflict (version) do nothing;
