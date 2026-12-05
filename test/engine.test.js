@@ -30,6 +30,16 @@ test("prediction is deterministic and expected return requires odds", () => {
   assert.ok(result.tickets.every(x => x.expectedReturn === null));
   assert.equal(predictRace(entries).tickets[0].combination, result.tickets[0].combination);
 });
+test("percentage stats are normalized and missing stats use neutral fallbacks", () => {
+  const pct = rankRiders(entries.map((entry, index) => ({
+    ...entry,
+    stats: {...entry.stats, winRate: index === 0 ? 32 : 8, top2Rate: 40, top3Rate: 60}
+  })));
+  assert.ok(pct.every(r => r.components.winRate >= 0 && r.components.winRate <= 1));
+  assert.ok(pct[0].components.winRate > pct[pct.length - 1].components.winRate);
+  const missing = rankRiders(entries.map(entry => ({number: entry.number, stats: {racePoints: null}})));
+  assert.ok(missing.every(r => Number.isFinite(r.score)));
+});
 test("invalid field size is rejected", () => {
   assert.throws(() => rankRiders(entries.slice(0, 2)), /3名以上/);
 });
