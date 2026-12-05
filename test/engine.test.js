@@ -25,7 +25,7 @@ test("trifecta combinations are unique and exclude same rider", () => {
 });
 test("prediction is deterministic and expected return requires odds", () => {
   const result = predictRace(entries);
-  assert.equal(result.modelVersion, "oracle-baseline-0.1.0");
+  assert.equal(result.modelVersion, "oracle-baseline-0.1.1");
   assert.equal(result.tickets.length, 5);
   assert.ok(result.tickets.every(x => x.expectedReturn === null));
   assert.equal(predictRace(entries).tickets[0].combination, result.tickets[0].combination);
