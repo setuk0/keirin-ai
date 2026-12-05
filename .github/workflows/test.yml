@@ -18,5 +18,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Run prediction engine tests
+      - name: Check API syntax
+        run: |
+          set -e
+          for file in api/*.js lib/*.js; do node --check "$file"; done
+      - name: Run unit and frontend syntax tests
         run: node --test
